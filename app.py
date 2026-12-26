@@ -1,4 +1,4 @@
-import os,json,re,html,duckdb,yaml,httpx
+import os,time,json,re,html,duckdb,yaml,httpx
 from fastapi import FastAPI
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
@@ -16,6 +16,20 @@ def safe(sql):
     return run(sql)
 WRITE=re.compile(r'\b(delete|drop|update|insert|alter|truncate|create|remove|modify|change|set|overwrite)\b.*\b(table|row|record|order|data|campaign|budget|restaurant|price)',re.I)
 class Ask(BaseModel): question:str
+def gemini(body):
+    # free-tier models are sometimes busy: retry once, then try backup models
+    main=os.getenv('MODEL','gemini-3.5-flash-lite'); key=os.environ['GEMINI_API_KEY']; last=None
+    for i,model in enumerate([main,main,'gemini-flash-lite-latest','gemini-3.8-flash']):
+        if i: time.sleep(1.5)
+        try:
+            r=httpx.post(f'https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent',timeout=20,headers={'x-goog-api-key':key},json=body)
+            r.raise_for_status(); return r
+        except httpx.TimeoutException as e: last=e
+        except httpx.HTTPStatusError as e:
+            print('Gemini',model,e.response.status_code,flush=True)
+            if e.response.status_code in (400,401,403): raise
+            if not (last and e.response.status_code==404): last=e
+    raise last
 @app.post('/api/ask')
 def ask(a:Ask):
     def out(ans,v=None,sql='',**k): return dict(answer=ans,value=v,sql=sql,**k)
@@ -25,10 +39,7 @@ def ask(a:Ask):
 Reply with JSON only: {{"type":"sql","sql":"SELECT ...","answer":"sentence with one {{column_name}} placeholder per selected column used"}} or {{"type":"clarify","answer":"one question"}} or {{"type":"refuse","answer":"why"}}.
 The first column of the first row must be the headline number or label. Refuse anything that changes data. Clarify if ambiguous."""
     try:
-        r=httpx.post('https://generativelanguage.googleapis.com/v1beta/models/'+os.getenv('MODEL','gemini-3.8-flash')+':generateContent',
-          timeout=60,headers={'x-goog-api-key':os.environ['GEMINI_API_KEY']},
-          json={'system_instruction':{'parts':[{'text':prompt}]},'contents':[{'parts':[{'text':a.question}]}],'generationConfig':{'responseMimeType':'application/json'}})
-        r.raise_for_status()
+        r=gemini({'system_instruction':{'parts':[{'text':prompt}]},'contents':[{'parts':[{'text':a.question}]}],'generationConfig':{'responseMimeType':'application/json'}})
         t=''.join(p.get('text','') for p in r.json()['candidates'][0]['content']['parts']); j=json.loads(t[t.find('{'):t.rfind('}')+1])
         if j['type']!='sql': return out(j['answer'])
         cols,rows=safe(j['sql']); v=rows[0][0] if rows else None
