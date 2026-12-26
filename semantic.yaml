@@ -1,0 +1,41 @@
+tables:
+  fct_orders: 'one row per order attempt: order_id, restaurant_id, customer_id, city, order_ts, week (1 = 6 Apr 2026), platform, app_version, payment_method, items_value_inr, discount_inr, status (delivered|cancelled|payment_failed)'
+  fct_clicks: click_id, restaurant_id, customer_id, click_ts, campaign_id, cost_inr, week
+  fct_impressions: campaign_id, date, impressions, viewable_impressions
+  fct_attributed: 'delivered and failed orders within 24h of a click: order_id, restaurant_id, customer_id, items_value_inr, status, order_ts'
+  dim_restaurant: restaurant_id, name, city, cuisine, rating
+  dim_campaign: campaign_id, restaurant_id, start_date, end_date, cpc_bid_inr, daily_budget_inr, objective
+  fct_sessions: city, date, platform, app_version, sessions, week
+  dim_city_day: date, city, rain_mm, is_festival, festival_name, week, early_launch
+  results_incremental: metric ('incremental_roas' or 'incremental_orders'), value, ci_low, ci_high
+metrics:
+  gmv: sum(items_value_inr) from fct_orders where status='delivered'
+  ad_spend: sum(cost_inr) from fct_clicks
+  ctr: SELECT (SELECT count(*) FROM fct_clicks) / (SELECT sum(impressions) FROM fct_impressions)
+  conversion_rate: delivered attributed orders / clicks
+  roas: SELECT (SELECT sum(items_value_inr) FROM fct_attributed WHERE status='delivered') / (SELECT sum(cost_inr) FROM fct_clicks)
+  incremental_roas: SELECT value, ci_low, ci_high FROM results_incremental WHERE metric='incremental_roas'
+  restaurants_that_ran_boost: SELECT count(DISTINCT restaurant_id) FROM dim_campaign
+  boost_clicks: SELECT count(*) FROM fct_clicks
+  ctr_for_one_city: WITH c AS (SELECT r.city, count(*) n FROM fct_clicks f JOIN dim_restaurant r USING(restaurant_id) GROUP BY 1), i AS (SELECT r.city, sum(impressions) n FROM fct_impressions f JOIN dim_campaign
+    m USING(campaign_id) JOIN dim_restaurant r USING(restaurant_id) GROUP BY 1) SELECT c.n / i.n AS ctr, city FROM c JOIN i USING(city) WHERE city='Pune'
+  roas_filtered_or_grouped: WITH s AS (SELECT restaurant_id, sum(cost_inr) spend, count(*) clicks FROM fct_clicks GROUP BY 1), a AS (SELECT restaurant_id, sum(items_value_inr) rev, count(*) orders FROM
+    fct_attributed WHERE status='delivered' GROUP BY 1) SELECT sum(a.rev)/sum(s.spend) AS roas FROM s LEFT JOIN a USING(restaurant_id) JOIN dim_restaurant r USING(restaurant_id) WHERE r.city='Chennai'
+  conversion_rate_filtered_or_grouped: WITH s AS (SELECT restaurant_id, sum(cost_inr) spend, count(*) clicks FROM fct_clicks GROUP BY 1), a AS (SELECT restaurant_id, sum(items_value_inr) rev, count(*) orders
+    FROM fct_attributed WHERE status='delivered' GROUP BY 1) SELECT coalesce(sum(a.orders),0)/sum(s.clicks) AS conversion_rate FROM s LEFT JOIN a USING(restaurant_id) JOIN dim_restaurant r USING(restaurant_id)
+    WHERE r.city='Chennai'
+ambiguous:
+- best restaurant/city (by which metric?)
+- performance (which metric?)
+- revenue without saying GMV or attributed
+- recent / last period without dates
+rules:
+- Every campaign and every click is a Boost campaign or click. Never filter on the word Boost.
+- Never join fact tables to each other before aggregating; aggregate each in its own subquery.
+- When a metric above has SQL, use it, adding filters only if the question asks.
+- A city, cuisine, restaurant or week in the question is just a filter on a defined metric. Answer it; do not ask how to calculate the metric.
+- 'City and cuisine come from dim_restaurant: join on restaurant_id (impressions go through dim_campaign first).'
+- Ask back only when the metric itself or the time period is unclear.
+- 'For ROAS or conversion rate by city, cuisine or restaurant, always use the filtered_or_grouped SQL: aggregate clicks and attributed orders per restaurant_id first, then join. Change only the WHERE or
+  GROUP BY.'
+- Never JOIN fct_attributed directly to fct_clicks.
