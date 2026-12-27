@@ -43,7 +43,12 @@ To rebuild from the raw CSVs:
 - Week 1 starts on Monday, 6 April 2026.
 - I removed repeated order rows and merged different spellings of city names.
 
+## Extras
+- Anomaly alerts on the city cards.
+- A 4-week sales forecast with a range, backtested on the earlier weeks.
+- A budget optimiser that shifts spend between cities. It uses attributed return, not incremental, so treat it as something to test.
+
 ## Limits
-There are only nine cities, so the estimate is uncertain. I have not built a budget optimiser, forecast or anomaly alerts.
+There are only nine cities, so the estimate is uncertain. The forecast does not model festivals, rain or growth. The optimiser assumes returns stay the same as spend changes.
 
 I used AI assistance to build this project.
