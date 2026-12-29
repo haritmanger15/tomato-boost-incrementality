@@ -1,9 +1,13 @@
-# Tomato Ads: is Boost really adding sales?
+# Tomato Ads: Is Boost Really Adding Sales?
 
-Restaurants say Boost ads only capture orders they would have got anyway. Sales says they return 3x. I wanted to find out which is closer to the truth.
+A marketing analytics project that evaluates whether Tomato Boost ads generate genuinely incremental sales or mainly take credit for orders that would have happened anyway. It includes sales attribution, incrementality analysis, city-level insights, forecasting, budget optimisation, and an AI-powered analyst.
 
-**Live app:** https://tomato-boost-incrementality.onrender.com  
-(It runs on a free server, so the first visit can take a little while.)
+## Live demos
+
+- **Vercel (recommended):** https://tomato-boost-incrementality.vercel.app/ — use this link for the most reliable demo experience.
+- **Render (alternative):** https://tomato-boost-incrementality.onrender.com — hosted on Render's free tier.
+
+**Render free-tier note:** Render spins down this web service after 15 minutes without incoming traffic. The first visit after it has spun down can take about a minute while the service starts again. This is a free-tier cold-start delay, not a permanent shutdown. If the Render site is slow to load or unavailable, please use the [Vercel deployment](https://tomato-boost-incrementality.vercel.app/) instead.
 
 ## What I found
 - Counting every order within 24 hours of a click gives a 3.12x return.
@@ -52,3 +56,14 @@ To rebuild from the raw CSVs:
 There are only nine cities, so the estimate is uncertain. The forecast does not model festivals, rain or growth. The optimiser assumes returns stay the same as spend changes.
 
 I used AI assistance to build this project.
+
+## Deployments
+
+| Platform | Status | Link |
+|---|---|---|
+| Vercel | Alternative / Recommended | [Open Website](https://tomato-boost-incrementality.vercel.app/) |
+| Render | Free-tier deployment | [Open Website](https://tomato-boost-incrementality.onrender.com) |
+
+---
+
+**If the Render deployment is not responding, please use the Vercel link to access the application.**
